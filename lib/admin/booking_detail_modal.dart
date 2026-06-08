@@ -5,7 +5,6 @@ import 'package:handyhelp/models/service_model.dart';
 import 'package:handyhelp/services/service_service.dart';
 import 'package:handyhelp/models/user_model.dart';
 import 'package:handyhelp/services/booking_service.dart';
-import 'package:handyhelp/services/message_service.dart';
 import 'package:handyhelp/services/notification_service.dart';
 import 'package:handyhelp/utils/constants.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -29,23 +28,19 @@ class BookingDetailModal extends StatefulWidget {
 class _BookingDetailModalState extends State<BookingDetailModal> {
 	late final BookingService _bookingService;
 	late final NotificationService _notificationService;
-	late final MessageService _messageService;
 	late final ServiceService _serviceService;
 
-	List<MessageModel> _messages = [];
 	List<ServiceModel> _services = [];
 	List<Map<String, dynamic>> _providers = [];
 	bool _isLoading = false;
-	bool _isLoadingMessages = false;
-	String _messageInput = '';
 	String _declineReason = '';
 	ServiceModel? _assignedService;
 	Map<String, dynamic>? _selectedProvider;
 	String? _customerName;
+	Map<String, dynamic>? _customerProfile;
 	bool _showDeclineForm = false;
 	bool _showAdminNotesForm = false;
 
-	late TextEditingController _messageController;
 	late TextEditingController _declineController;
 	late TextEditingController _notesController;
 
@@ -54,12 +49,9 @@ class _BookingDetailModalState extends State<BookingDetailModal> {
 		super.initState();
 		_bookingService = BookingService();
 		_notificationService = NotificationService();
-		_messageService = MessageService();
 		_serviceService = ServiceService();
-		_messageController = TextEditingController();
 		_declineController = TextEditingController();
 		_notesController = TextEditingController(text: widget.booking.adminNotes);
-		_loadMessages();
 		_loadServices();
 		_loadProviders();
 		_loadCustomerProfile();
@@ -67,31 +59,9 @@ class _BookingDetailModalState extends State<BookingDetailModal> {
 
 	@override
 	void dispose() {
-		_messageController.dispose();
 		_declineController.dispose();
 		_notesController.dispose();
 		super.dispose();
-	}
-
-	Future<void> _loadMessages() async {
-		if (!mounted) return;
-		setState(() => _isLoadingMessages = true);
-		try {
-			final messages = await _messageService.fetchBookingMessages(widget.booking.id);
-			if (mounted) {
-				setState(() => _messages = messages);
-			}
-		} catch (e) {
-			if (mounted) {
-				ScaffoldMessenger.of(context).showSnackBar(
-					SnackBar(content: Text('Failed to load messages: $e')),
-				);
-			}
-		} finally {
-			if (mounted) {
-				setState(() => _isLoadingMessages = false);
-			}
-		}
 	}
 
 	Future<void> _loadServices() async {
@@ -111,10 +81,12 @@ class _BookingDetailModalState extends State<BookingDetailModal> {
 	Future<void> _loadProviders() async {
 		try {
 			final response = await Supabase.instance.client
-					.from('profiles')
+					.from('providers')
 					.select()
-					.eq('role', 'provider');
-			if (mounted) {
+					.eq('is_active', true)
+					.order('full_name');
+			if (!mounted) return;
+			if (response != null) {
 				setState(() => _providers = List<Map<String, dynamic>>.from(response));
 			}
 		} catch (_) {}
@@ -124,48 +96,21 @@ class _BookingDetailModalState extends State<BookingDetailModal> {
 		try {
 			final response = await Supabase.instance.client
 					.from('profiles')
-					.select('full_name')
+					.select()
 					.eq('id', widget.booking.customerId ?? '')
 					.single();
 			if (mounted) {
 				setState(() {
+					_customerProfile = response as Map<String, dynamic>;
 					_customerName = response['full_name'];
 				});
 			}
 		} catch (_) {}
 	}
 
-	Future<void> _sendMessage() async {
-		if (_messageInput.isEmpty) return;
-
-		final messageText = _messageInput;
-		_messageController.clear();
-
-		try {
-			await _messageService.sendMessage(
-				bookingId: widget.booking.id,
-				senderId: widget.currentUser.id,
-				recipientId: widget.booking.customerId ?? '',
-				message: messageText,
-				senderRole: 'admin',
-			);
-
-			_messageInput = '';
-			await _loadMessages();
-
-			if (mounted) {
-				ScaffoldMessenger.of(context).showSnackBar(
-					const SnackBar(content: Text('Message sent successfully')),
-				);
-			}
-		} catch (e) {
-			if (mounted) {
-				ScaffoldMessenger.of(context).showSnackBar(
-					SnackBar(content: Text('Failed to send message: $e')),
-				);
-			}
-		}
-	}
+	// Date/Time formatting helpers
+	String _fmtDate(DateTime d) => '${d.day}/${d.month}/${d.year}';
+	String _fmtTime(DateTime d) => '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
 	Future<void> _confirmBooking() async {
 		if (!mounted) return;
@@ -185,7 +130,7 @@ class _BookingDetailModalState extends State<BookingDetailModal> {
 				bookingId: widget.booking.id,
 				customerId: widget.booking.customerId ?? '',
 				notificationType: 'confirmation',
-				message: 'Your booking for ${widget.booking.serviceName} has been confirmed.',
+				message: 'Your booking for ${widget.booking.serviceName} on ${_fmtDate(widget.booking.bookingDate)} at ${_fmtTime(widget.booking.bookingDate)} has been confirmed.',
 			);
 
 			if (mounted) {
@@ -231,7 +176,7 @@ class _BookingDetailModalState extends State<BookingDetailModal> {
 				bookingId: widget.booking.id,
 				customerId: widget.booking.customerId ?? '',
 				notificationType: 'decline',
-				message: 'Your booking for ${widget.booking.serviceName} has been declined. Reason: $_declineReason',
+				message: 'Your booking for ${widget.booking.serviceName} on ${_fmtDate(widget.booking.bookingDate)} has been declined. Reason: $_declineReason',
 			);
 
 			if (mounted) {
@@ -330,7 +275,6 @@ class _BookingDetailModalState extends State<BookingDetailModal> {
 											_buildActionButtons(),
 											const SizedBox(height: 20),
 										],
-										_buildMessagesSection(),
 									],
 								),
 							),
@@ -354,6 +298,11 @@ class _BookingDetailModalState extends State<BookingDetailModal> {
 				children: [
 					_buildInfoRow('Service', widget.booking.serviceName),
 					_buildInfoRow('Customer', _customerName ?? widget.booking.customerId ?? 'N/A'),
+					if (_customerProfile != null) ...[
+						_buildInfoRow('Email', _customerProfile!['email'] ?? 'N/A'),
+						_buildInfoRow('Phone', _customerProfile!['phone'] ?? 'N/A'),
+						_buildInfoRow('ID Number', _customerProfile!['id_number'] ?? 'N/A'),
+					],
 					_buildInfoRow(
 						'Date',
 						'${widget.booking.bookingDate.day}/${widget.booking.bookingDate.month}/${widget.booking.bookingDate.year}',
@@ -604,93 +553,6 @@ class _BookingDetailModalState extends State<BookingDetailModal> {
 						),
 					),
 				],
-			],
-		);
-	}
-
-	Widget _buildMessagesSection() {
-		return Column(
-			crossAxisAlignment: CrossAxisAlignment.start,
-			children: [
-				const Text(
-					'Messages',
-					style: TextStyle(
-						fontSize: 14,
-						fontWeight: FontWeight.w700,
-						color: AppColors.textPrimary,
-					),
-				),
-				const SizedBox(height: 12),
-				Container(
-					padding: const EdgeInsets.all(12),
-					decoration: BoxDecoration(
-						color: const Color(0xFFF8FBF9),
-						borderRadius: BorderRadius.circular(12),
-						border: Border.all(color: const Color(0xFFDCE7DF)),
-					),
-					constraints: const BoxConstraints(maxHeight: 300),
-					child: _isLoadingMessages
-						? const Center(child: CircularProgressIndicator())
-						: _messages.isEmpty
-							? const Center(
-								child: Text(
-									'No messages yet',
-									style: TextStyle(
-										fontSize: 12,
-										color: AppColors.textSecondary,
-									),
-								),
-							)
-							: ListView.builder(
-								itemCount: _messages.length,
-								itemBuilder: (context, index) {
-									final message = _messages[index];
-									final isAdmin = message.senderRole == 'admin';
-									return Align(
-										alignment: isAdmin ? Alignment.centerRight : Alignment.centerLeft,
-										child: Container(
-											margin: const EdgeInsets.only(bottom: 8),
-											padding: const EdgeInsets.all(10),
-											decoration: BoxDecoration(
-												color: isAdmin ? AppColors.primary : const Color(0xFFE0F2F1),
-												borderRadius: BorderRadius.circular(8),
-											),
-											child: Text(
-												message.message,
-												style: TextStyle(
-													fontSize: 12,
-													color: isAdmin ? Colors.white : AppColors.textPrimary,
-												),
-											),
-										),
-									);
-								},
-							),
-				),
-				const SizedBox(height: 12),
-				Row(
-					children: [
-						Expanded(
-							child: TextField(
-								controller: _messageController,
-								maxLines: null,
-								onChanged: (value) => _messageInput = value,
-								decoration: InputDecoration(
-									hintText: 'Send message...',
-									border: OutlineInputBorder(
-										borderRadius: BorderRadius.circular(8),
-									),
-									contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-								),
-							),
-						),
-						const SizedBox(width: 8),
-						IconButton(
-							onPressed: _messageInput.isEmpty ? null : _sendMessage,
-							icon: const Icon(Icons.send, color: AppColors.primary),
-						),
-					],
-				),
 			],
 		);
 	}

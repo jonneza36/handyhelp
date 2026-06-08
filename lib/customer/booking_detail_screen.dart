@@ -26,7 +26,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
     super.initState();
     _notesController = TextEditingController(text: widget.booking.notes ?? '');
     _paymentController = TextEditingController(
-      text: widget.booking.paymentMethod ?? 'Pay after service',
+      text: widget.booking.paymentMethod ?? 'Pay Later',
     );
     _selectedDate = widget.booking.bookingDate;
     _status = widget.booking.status;
@@ -95,15 +95,15 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
     }
   }
 
-  Future<void> _deleteBooking() async {
+  Future<void> _cancelBooking() async {
     final shouldDelete = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete booking?'),
-        content: const Text('This action cannot be undone.'),
+        title: const Text('Cancel Request?'),
+        content: const Text('This will notify the admin that you wish to cancel this service.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Keep')),
-          ElevatedButton(onPressed: () => Navigator.pop(context, true), child: const Text('Delete')),
+          ElevatedButton(onPressed: () => Navigator.pop(context, true), child: const Text('Confirm Cancel')),
         ],
       ),
     );
@@ -117,10 +117,10 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
     });
 
     try {
-      await _bookingService.deleteBooking(widget.booking.id);
+      await _bookingService.cancelBooking(widget.booking.id);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Booking deleted')),
+        const SnackBar(content: Text('Booking cancelled')),
       );
       Navigator.pop(context, true);
     } catch (error) {
@@ -225,52 +225,103 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
         backgroundColor: Colors.white,
         foregroundColor: AppColors.textPrimary,
         elevation: 0,
-        actions: [
-          IconButton(
-            onPressed: _isSaving ? null : _deleteBooking,
-            icon: const Icon(Icons.delete_outline),
-            tooltip: 'Delete booking',
-          ),
-        ],
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [AppColors.primaryDark, AppColors.primary, AppColors.primaryLight],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(28),
-            ),
+          _buildStatusHeader(),
+          const SizedBox(height: 20),
+          _sectionCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Confirmation workspace',
-                  style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  widget.booking.serviceName,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 24,
-                    fontWeight: FontWeight.w800,
-                  ),
+                Row(
+                  children: [
+                    Container(width: 3, height: 14, margin: const EdgeInsets.only(right: 8), decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(2))),
+                    const Text('Service Summary', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.textPrimary)),
+                  ],
                 ),
                 const SizedBox(height: 12),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
+                Row(
                   children: [
-                    _detailChip('Status: ${_status.toUpperCase()}'),
-                    _detailChip('Date: ${_formatDate(_selectedDate)}'),
-                    _detailChip('Payment: ${_paymentController.text}'),
+                    const CircleAvatar(backgroundColor: Color(0xFFF0F7F3), child: Icon(Icons.handyman_outlined, color: AppColors.primary, size: 20)),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(widget.booking.serviceName, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                    ),
+                    Text('₱${(widget.booking.price ?? 0.0).toStringAsFixed(2)}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.primary)),
                   ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          _sectionCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Payment Information', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 8),
+                const Text('Secure payment processing with end-to-end encryption', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                const SizedBox(height: 16),
+                _tile('Payment Method', _paymentController.text, Icons.payments_outlined),
+                const SizedBox(height: 12),
+                const Text('Payment Methods:', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                const Text('• Pay Later (Pay after service completion via QR code)\n• Credit / Debit Card\n• Digital Wallet', 
+                  style: TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.5)),
+                const Divider(height: 24),
+                const Text('Pay After Service Completion', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+                const SizedBox(height: 16),
+                const Text(
+                  'Your booking will be confirmed without upfront payment. After your service is completed, you\'ll receive a QR code to pay directly to the service provider.',
+                  style: TextStyle(fontSize: 13, height: 1.5, color: AppColors.textPrimary),
+                ),
+                const SizedBox(height: 12),
+                const Text('How it works:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                const SizedBox(height: 8),
+                _stepRow('1', 'Confirm your booking now'),
+                _stepRow('2', 'Attend your scheduled service'),
+                _stepRow('3', 'After completion, receive QR code'),
+                _stepRow('4', 'Scan and pay using your mobile banking app'),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          _sectionCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Booking Confirmation & Cancellation Policy', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 12),
+                const Text(
+                  'Thank you for booking with us! Your service has been successfully scheduled. Please review your booking details below to ensure everything is correct.',
+                  style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                ),
+                const Divider(height: 24),
+                const Text('Important: Please Double-Check Your Details Now', style: TextStyle(fontWeight: FontWeight.w800, color: Colors.redAccent)),
+                const SizedBox(height: 4),
+                const Text('Take a moment to verify the date, time, and service location in your confirmation email. If you spot a mistake, please update it immediately.', 
+                  style: TextStyle(fontSize: 12, height: 1.4)),
+                const SizedBox(height: 20),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(color: Colors.orange.withOpacity(0.05), borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.orange.withOpacity(0.2))),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: const [
+                      Text('Our 30-Minute Standard Cancellation Rule', style: TextStyle(fontWeight: FontWeight.w800, color: Colors.orange)),
+                      SizedBox(height: 8),
+                      Text(
+                        'Within 30 Minutes of Booking: You cannot cancel or modify the scheduled service. This policy is in place to prevent last-minute schedule disruptions and to guarantee that our providers can reliably commit to your slot.',
+                        style: TextStyle(fontSize: 12, height: 1.4),
+                      ),
+                      SizedBox(height: 8),
+                      Text(
+                        'After the 30-Minute Window: Standard cancellation and rescheduling options will become available again, subject to our regular policy notice periods.',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -290,10 +341,21 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                 _tile('Booking date', _formatDate(_selectedDate), Icons.event_outlined),
                 const SizedBox(height: 10),
                 _tile('Status', _status, Icons.verified_outlined),
+                const SizedBox(height: 10),
+                _tile('Total Price', '₱${(widget.booking.price ?? 0.0).toStringAsFixed(2)}', Icons.payments_outlined),
                 const SizedBox(height: 14),
-                TextField(
-                  controller: _paymentController,
-                  decoration: const InputDecoration(labelText: 'Payment method'),
+                DropdownButtonFormField<String>(
+                  value: BookingService.paymentMethods.contains(_paymentController.text) 
+                      ? _paymentController.text 
+                      : BookingService.paymentMethods.first,
+                  decoration: const InputDecoration(
+                    labelText: 'Payment method',
+                    prefixIcon: Icon(Icons.payment_rounded, color: AppColors.primary),
+                  ),
+                  items: BookingService.paymentMethods.map((m) => DropdownMenuItem(value: m, child: Text(m))).toList(),
+                  onChanged: (val) {
+                    if (val != null) setState(() => _paymentController.text = val);
+                  },
                 ),
                 const SizedBox(height: 12),
                 TextField(
@@ -327,14 +389,14 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                     ),
                   ],
                 ),
-                if (_status != 'confirmed' && _status != 'completed') ...[
+                if (_status.toLowerCase() == 'pending') ...[
                   const SizedBox(height: 10),
                   SizedBox(
                     width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed: _isSaving ? null : _confirmBooking,
-                      icon: const Icon(Icons.check_circle_outline),
-                      label: const Text('Confirm booking'),
+                    child: OutlinedButton(
+                      onPressed: _isSaving ? null : _cancelBooking,
+                      style: OutlinedButton.styleFrom(foregroundColor: Colors.redAccent, side: const BorderSide(color: Colors.redAccent)),
+                      child: const Text('Cancel Request'),
                     ),
                   ),
                 ],
@@ -352,6 +414,19 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
               ],
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _stepRow(String number, String text) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        children: [
+          CircleAvatar(radius: 10, backgroundColor: AppColors.primary.withOpacity(0.1), child: Text(number, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.primary))),
+          const SizedBox(width: 10),
+          Expanded(child: Text(text, style: const TextStyle(fontSize: 12))),
         ],
       ),
     );
@@ -406,17 +481,70 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
     );
   }
 
-  Widget _detailChip(String text) {
+  Widget _buildStatusHeader() {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.14),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: Colors.white.withOpacity(0.18)),
+        gradient: const LinearGradient(colors: [AppColors.primaryDark, AppColors.primary], begin: Alignment.topLeft, end: Alignment.bottomRight),
+        borderRadius: BorderRadius.circular(30),
+        boxShadow: [BoxShadow(color: AppColors.primary.withOpacity(0.2), blurRadius: 20, offset: const Offset(0, 10))],
       ),
-      child: Text(
-        text,
-        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12),
+      child: Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Booking Status', style: TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w500)),
+                  const SizedBox(height: 4),
+                  Text(_status.toUpperCase(), style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: 0.5)),
+                ],
+              ),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: Colors.white.withOpacity(0.2), borderRadius: BorderRadius.circular(16)),
+                child: const Icon(Icons.qr_code_2_rounded, color: Colors.white, size: 32),
+              ),
+            ],
+          ),
+          const SizedBox(height: 24),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              _statusStep(Icons.pending_actions, 'Pending', true),
+              _statusConnector(true),
+              _statusStep(Icons.check_circle_outline, 'Confirmed', _status != 'pending'),
+              _statusConnector(_status == 'completed'),
+              _statusStep(Icons.task_alt, 'Done', _status == 'completed'),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _statusStep(IconData icon, String label, bool active) {
+    final color = active ? Colors.white : Colors.white.withOpacity(0.3);
+    return Column(
+      children: [
+        Icon(icon, color: color, size: 24),
+        const SizedBox(height: 6),
+        Text(label, style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.bold)),
+      ],
+    );
+  }
+
+  Widget _statusConnector(bool active) {
+    return Expanded(
+      child: Container(
+        height: 2,
+        margin: const EdgeInsets.only(bottom: 16),
+        decoration: BoxDecoration(
+          color: active ? Colors.white : Colors.white.withOpacity(0.2),
+          borderRadius: BorderRadius.circular(2),
+        ),
       ),
     );
   }

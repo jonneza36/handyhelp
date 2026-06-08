@@ -42,27 +42,33 @@ class AdminService {
     }
   }
 
-  /// Updates the status of any booking (e.g., from 'pending' to 'confirmed').
-  Future<void> updateBookingStatus(String bookingId, String status) async {
-    await _client
-        .from('bookings')
-        .update({'status': status})
-        .eq('id', bookingId);
+  // --- Customer Management ---
+
+  Future<List<Map<String, dynamic>>> fetchCustomers() async {
+    final response = await _client
+        .from('profiles')
+        .select()
+        .eq('role', 'customer')
+        .order('full_name');
+    return List<Map<String, dynamic>>.from(response);
   }
 
-  /// Deletes a booking from the system.
-  Future<void> deleteBooking(dynamic id) async {
-    await _client.from('bookings').delete().eq('id', id);
+  Future<void> updateCustomerStatus(String id, bool isActive) async {
+    await _client.from('profiles').update({'is_active': isActive}).eq('id', id);
   }
 
-  /// Confirms a booking with admin notes.
-  Future<void> confirmBooking(dynamic id, String adminId, {String? notes}) async {
-    await _client.from('bookings').update({
-      'confirmation_status': 'confirmed',
-      'status': 'confirmed',
-      'confirmed_by': adminId,
-      'confirmed_at': DateTime.now().toIso8601String(),
-      if (notes != null) 'admin_notes': notes,
-    }).eq('id', id);
+  // --- Provider Management ---
+
+  Future<List<Map<String, dynamic>>> fetchProviders() async {
+    final response = await _client.from('providers').select().order('full_name');
+    return List<Map<String, dynamic>>.from(response);
+  }
+
+  Future<void> createProvider(Map<String, dynamic> data) async {
+    await _client.from('providers').insert(data);
+  }
+
+  Future<void> updateProvider(String id, Map<String, dynamic> data) async {
+    await _client.from('providers').update(data).eq('id', id);
   }
 }

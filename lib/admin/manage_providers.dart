@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:handyhelp/admin/admin_service.dart';
 import 'package:handyhelp/utils/constants.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 class ManageProviders extends StatefulWidget {
   const ManageProviders({super.key});
@@ -10,401 +10,311 @@ class ManageProviders extends StatefulWidget {
 }
 
 class _ManageProvidersState extends State<ManageProviders> {
-  final SupabaseClient _client = Supabase.instance.client;
+  final AdminService _adminService = AdminService();
   List<Map<String, dynamic>> _providers = [];
   bool _isLoading = true;
-  String _searchQuery = '';
 
   @override
   void initState() {
     super.initState();
-    _fetchProviders();
+    _loadProviders();
   }
 
-  Future<void> _fetchProviders() async {
+  Future<void> _loadProviders() async {
     if (!mounted) return;
     setState(() => _isLoading = true);
     try {
-      final response = await _client
-          .from('profiles')
-          .select()
-          .eq('role', 'provider')
-          .order('full_name');
-      
-      if (mounted) {
-        setState(() {
-          _providers = List<Map<String, dynamic>>.from(response);
-          _isLoading = false;
-        });
-      }
+      final data = await _adminService.fetchProviders();
+      if (!mounted) return;
+      setState(() => _providers = data);
     } catch (e) {
+      debugPrint('DEBUG: Failed to load providers: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+      }
+    } finally {
       if (mounted) {
         setState(() => _isLoading = false);
       }
     }
   }
 
-  Future<void> _toggleStatus(String id, bool currentStatus) async {
-    try {
-      await _client
-          .from('profiles')
-          .update({'is_active': !currentStatus})
-          .eq('id', id);
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Status updated')));
-      _fetchProviders();
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Update failed: $e')),
-        );
-      }
-    }
-  }
+  void _showProviderForm([Map<String, dynamic>? provider]) {
+    final fNameController = TextEditingController(text: provider?['first_name'] ?? '');
+    final mNameController = TextEditingController(text: provider?['middle_name'] ?? '');
+    final lNameController = TextEditingController(text: provider?['last_name'] ?? '');
+    final staffIdController = TextEditingController(text: provider?['staff_id'] ?? '');
+    final emailController = TextEditingController(text: provider?['email'] ?? '');
+    final phoneController = TextEditingController(text: provider?['phone'] ?? '');
+    final skillsController = TextEditingController(text: provider?['expertise'] ?? '');
+    final scheduleController = TextEditingController(text: provider?['work_schedule'] ?? '');
+    final locationController = TextEditingController(text: provider?['location_unit'] ?? '');
+    String currentStatus = provider?['availability_status'] ?? 'Off Duty';
 
-  Future<void> _showRegisterWorkerDialog() async {
-    final firstNameController = TextEditingController();
-    final lastNameController = TextEditingController();
-    final emailController = TextEditingController();
-    final phoneController = TextEditingController();
-    final idNumberController = TextEditingController();
-    final assignedServicesController = TextEditingController();
-    final passwordController = TextEditingController();
-    final formKey = GlobalKey<FormState>();
-
-    await showDialog(
+    showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Register New Worker'),
-        content: SingleChildScrollView(
-          child: Form(
-            key: formKey,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          title: Text(provider == null ? 'Register Staff' : 'Update Staff Details', 
+              style: const TextStyle(fontWeight: FontWeight.w900)),
+          content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: firstNameController,
-                        decoration: const InputDecoration(labelText: 'First Name'),
-                        validator: (v) => (v == null || v.trim().isEmpty) ? 'Enter first name' : null,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: TextFormField(
-                        controller: lastNameController,
-                        decoration: const InputDecoration(labelText: 'Last Name'),
-                        validator: (v) => (v == null || v.trim().isEmpty) ? 'Enter last name' : null,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: emailController,
-                  decoration: const InputDecoration(labelText: 'Email'),
-                  keyboardType: TextInputType.emailAddress,
-                  validator: (v) => (v == null || !v.contains('@')) ? 'Enter valid email' : null,
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: phoneController,
-                  decoration: const InputDecoration(labelText: 'Phone Number'),
-                  keyboardType: TextInputType.phone,
-                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Enter phone number' : null,
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: idNumberController,
-                  decoration: const InputDecoration(labelText: 'ID Number'),
-                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Enter ID number' : null,
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: assignedServicesController,
-                  decoration: const InputDecoration(labelText: 'Assigned Services'),
-                  maxLines: 2,
-                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Enter one or more services' : null,
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: passwordController,
-                  decoration: const InputDecoration(labelText: 'Password'),
-                  obscureText: true,
-                  validator: (v) => (v == null || v.length < 6) ? 'Password must be at least 6 characters' : null,
+                _formHeading('Identity'),
+                Row(children: [
+                  Expanded(child: TextField(controller: fNameController, decoration: const InputDecoration(labelText: 'First Name'))),
+                  const SizedBox(width: 8),
+                  Expanded(child: TextField(controller: mNameController, decoration: const InputDecoration(labelText: 'Middle Name'))),
+                ]),
+                TextField(controller: lNameController, decoration: const InputDecoration(labelText: 'Last Name')),
+                TextField(controller: staffIdController, decoration: const InputDecoration(labelText: 'Staff ID / Employee Number')),
+                
+                _formHeading('Contact'),
+                TextField(controller: emailController, decoration: const InputDecoration(labelText: 'Email Address')),
+                TextField(controller: phoneController, decoration: const InputDecoration(labelText: 'Phone Number')),
+                
+                _formHeading('Assignment'),
+                TextField(controller: skillsController, decoration: const InputDecoration(labelText: 'Skill Tags (e.g. Plumbing, HVAC)')),
+                TextField(controller: scheduleController, decoration: const InputDecoration(labelText: 'Work Schedule')),
+                TextField(controller: locationController, decoration: const InputDecoration(labelText: 'Assigned Unit/Location')),
+                
+                _formHeading('Availability Status'),
+                DropdownButtonFormField<String>(
+                  value: currentStatus,
+                  items: ['Active (On Duty)', 'On Assignment', 'Off Duty', 'On Leave']
+                      .map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
+                  onChanged: (val) => setDialogState(() => currentStatus = val!),
                 ),
               ],
             ),
           ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+            ElevatedButton(
+              onPressed: () async {
+                try {
+                  final data = {
+                    'first_name': fNameController.text,
+                    'middle_name': mNameController.text,
+                    'last_name': lNameController.text,
+                    'full_name': '${fNameController.text} ${lNameController.text}',
+                    'staff_id': staffIdController.text,
+                    'email': emailController.text,
+                    'phone': phoneController.text,
+                    'expertise': skillsController.text,
+                    'work_schedule': scheduleController.text,
+                    'location_unit': locationController.text,
+                    'availability_status': currentStatus.trim(),
+                  };
+                  if (provider == null) {
+                    await _adminService.createProvider(data);
+                  } else {
+                    await _adminService.updateProvider(provider['id'], data);
+                  }
+                  if (mounted) {
+                    Navigator.pop(context);
+                    _loadProviders();
+                  }
+                } catch (e) {
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Failed to save staff: $e')),
+                    );
+                  }
+                }
+              },
+              child: const Text('Confirm Registration'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          ElevatedButton(
-            onPressed: () async {
-              if (formKey.currentState?.validate() != true) return;
-              try {
-                final AuthResponse res = await _client.auth.signUp(
-                  email: emailController.text.trim(),
-                  password: passwordController.text,
-                );
-                final userId = res.user?.id;
-                if (userId != null) {
-                  await _client.from('profiles').insert({
-                    'id': userId,
-                    'first_name': firstNameController.text.trim(),
-                    'last_name': lastNameController.text.trim(),
-                    'full_name': '${firstNameController.text.trim()} ${lastNameController.text.trim()}',
-                    'email': emailController.text.trim(),
-                    'phone': phoneController.text.trim(),
-                    'id_number': idNumberController.text.trim(),
-                    'assigned_services': assignedServicesController.text.trim(),
-                    'role': 'provider',
-                    'is_active': true,
-                  });
-                }
-                if (mounted) {
-                  Navigator.pop(context);
-                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Worker registered successfully')));
-                  _fetchProviders();
-                }
-              } catch (e) {
-                if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Registration failed: $e')));
-              }
-            },
-            child: const Text('Register'),
-          ),
-        ],
+      ),
+    );
+  }
+
+  Widget _formHeading(String text) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 16, bottom: 8),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Text(text.toUpperCase(), 
+            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.primary, letterSpacing: 1)),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final filteredProviders = _providers.where((p) {
-      final name = p['full_name']?.toString().toLowerCase() ?? '';
-      return name.contains(_searchQuery.toLowerCase());
-    }).toList();
-
     return Scaffold(
-      backgroundColor: AppColors.surface,
-      appBar: AppBar(
-        title: const Text('Provider Management'),
-        backgroundColor: Colors.white,
-        foregroundColor: AppColors.textPrimary,
-        elevation: 0,
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _showRegisterWorkerDialog,
-        icon: const Icon(Icons.person_add),
-        label: const Text('Register Worker'),
-        backgroundColor: AppColors.primary,
-      ),
+      backgroundColor: const Color(0xFFF4F7FB),
       body: Column(
         children: [
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [AppColors.primaryDark, AppColors.primary, AppColors.primaryLight],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: const BorderRadius.vertical(bottom: Radius.circular(30)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text('Provider Registry', style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800)),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.2),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        'Active: ${_providers.where((p) => p['is_active'] == true).length}/${_providers.length}',
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  onChanged: (v) => setState(() => _searchQuery = v),
-                  decoration: InputDecoration(
-                    hintText: 'Search by provider name...',
-                    prefixIcon: const Icon(Icons.search, color: AppColors.primary),
-                    filled: true,
-                    fillColor: Colors.white,
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
-                  ),
-                ),
-              ],
-            ),
-          ),
+          _buildHeader(),
           Expanded(
-            child: _isLoading 
-              ? const Center(child: CircularProgressIndicator())
-              : filteredProviders.isEmpty
-                  ? Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.person_search_outlined, size: 64, color: AppColors.primary.withOpacity(0.3)),
-                          const SizedBox(height: 16),
-                          const Text('No providers found in registry.', style: TextStyle(color: AppColors.textSecondary)),
-                          const SizedBox(height: 16),
-                          ElevatedButton.icon(
-                            onPressed: _showRegisterWorkerDialog,
-                            icon: const Icon(Icons.person_add),
-                            label: const Text('Register First Worker'),
-                          ),
-                        ],
-                      ),
-                    )
-                  : ListView.builder(
-                      padding: const EdgeInsets.all(20),
-                      itemCount: filteredProviders.length,
-                      itemBuilder: (context, index) {
-                        final p = filteredProviders[index];
-                        final bool isActive = p['is_active'] ?? true;
-                        return _buildProviderCard(p, isActive);
-                      },
-                    ),
+            child: _isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : ListView.builder(
+                    padding: const EdgeInsets.all(32),
+                    itemCount: _providers.length,
+                    itemBuilder: (context, index) => _buildProviderCard(_providers[index]),
+                  ),
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _showProviderForm(),
+        backgroundColor: AppColors.primary,
+        icon: const Icon(Icons.person_add_rounded, color: Colors.white),
+        label: const Text('Register Staff', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+      ),
+    );
+  }
+
+  Widget _buildHeader() {
+    final activeCount = _providers.where((p) => p['availability_status'] == 'Active (On Duty)').length;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(32, 40, 32, 32),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(32)),
+        boxShadow: [BoxShadow(color: Color(0x08000000), blurRadius: 20, offset: Offset(0, 10))],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: AppColors.primary.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: const Text('WORKFORCE', style: TextStyle(color: AppColors.primary, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
+          ),
+          const SizedBox(height: 8),
+          const Text('Staff Management', style: TextStyle(fontSize: 32, fontWeight: FontWeight.w900, letterSpacing: -1.2, color: AppColors.textPrimary)),
+          const SizedBox(height: 4),
+          const Text('Register, track, and monitor service provider availability.', style: TextStyle(fontSize: 15, color: AppColors.textSecondary)),
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              _headerStat('Total Staff', _providers.length.toString(), Colors.blue),
+              const SizedBox(width: 12),
+              _headerStat('Currently On Duty', activeCount.toString(), Colors.green),
+            ],
           ),
         ],
       ),
     );
   }
 
-  Widget _buildProviderCard(Map<String, dynamic> p, bool isActive) {
-    final email = p['email']?.toString() ?? '';
-    final phone = p['phone']?.toString() ?? '';
+  Widget _headerStat(String label, String value, Color color) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      decoration: BoxDecoration(color: color.withOpacity(0.08), borderRadius: BorderRadius.circular(12)),
+      child: Text('$label: $value', style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 13)),
+    );
+  }
+
+  Widget _buildProviderCard(Map<String, dynamic> provider) {
+    final status = provider['availability_status'] ?? 'Off Duty';
+    final skills = (provider['expertise'] ?? '').toString().split(',');
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0xFFE3EAF2)),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withOpacity(0.05),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: Colors.black.withOpacity(0.05)),
       ),
-      child: Column(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Column(
             children: [
               CircleAvatar(
                 radius: 32,
                 backgroundColor: AppColors.primary.withOpacity(0.1),
-                backgroundImage: p['avatar_url'] != null ? NetworkImage(p['avatar_url']) : null,
-                child: p['avatar_url'] == null 
-                    ? Text(
-                        (p['full_name'] as String?)?.isNotEmpty == true ? p['full_name'][0].toUpperCase() : 'P',
-                        style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold, fontSize: 18),
-                      ) 
-                    : null,
+                child: const Icon(Icons.person_rounded, color: AppColors.primary, size: 32),
               ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            p['full_name'] ?? 'Handy Pro',
-                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: isActive ? const Color(0xFFEAF5EF) : const Color(0xFFFDECEC),
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Text(
-                            isActive ? 'Active' : 'Inactive',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: isActive ? Colors.green : Colors.red,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    if (email.isNotEmpty)
-                      Text(email, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-                    if (phone.isNotEmpty)
-                      Text(phone, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-                    if (p['id_number'] != null && (p['id_number'] as String).isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4.0),
-                        child: Text('ID: ${p['id_number']}', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-                      ),
-                    if (p['assigned_services'] != null && (p['assigned_services'] as String).isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4.0),
-                        child: Text('Services: ${p['assigned_services']}', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-                      ),
-                  ],
-                ),
-              ),
+              const SizedBox(height: 12),
+              _statusBadge(status),
             ],
           ),
-          const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () {},
-                  icon: const Icon(Icons.phone_outlined, size: 16),
-                  label: const Text('Contact'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.primary,
-                    side: const BorderSide(color: AppColors.primary),
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                  ),
+          const SizedBox(width: 24),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(provider['full_name'] ?? 'New Staff', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+                    Text('ID: ${provider['staff_id'] ?? '---'}', style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.textSecondary, fontSize: 13)),
+                  ],
                 ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () {},
-                  icon: const Icon(Icons.info_outline, size: 16),
-                  label: const Text('Details'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.primary,
-                    side: const BorderSide(color: AppColors.primary),
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                  ),
+                const SizedBox(height: 6),
+                Row(children: [
+                  const Icon(Icons.mail_outline, size: 14, color: AppColors.textSecondary),
+                  const SizedBox(width: 6),
+                  Text(provider['email'] ?? '---', style: const TextStyle(color: AppColors.textSecondary)),
+                  const SizedBox(width: 16),
+                  const Icon(Icons.phone_outlined, size: 14, color: AppColors.textSecondary),
+                  const SizedBox(width: 6),
+                  Text(provider['phone'] ?? '---', style: const TextStyle(color: AppColors.textSecondary)),
+                ]),
+                const SizedBox(height: 16),
+                Wrap(
+                  spacing: 8,
+                  children: skills.map((s) => _skillChip(s.trim())).toList(),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Switch(
-                value: isActive,
-                activeColor: AppColors.primary,
-                onChanged: (v) => _toggleStatus(p['id'], isActive),
-              ),
-            ],
+                const Divider(height: 32),
+                Row(
+                  children: [
+                    _metaInfo(Icons.schedule, provider['work_schedule'] ?? 'No schedule'),
+                    const SizedBox(width: 24),
+                    _metaInfo(Icons.location_on_outlined, provider['location_unit'] ?? 'Unassigned'),
+                    const Spacer(),
+                    TextButton(onPressed: () => _showProviderForm(provider), child: const Text('Edit Profile')),
+                  ],
+                ),
+              ],
+            ),
           ),
         ],
       ),
     );
+  }
+
+  Widget _statusBadge(String status) {
+    Color color = Colors.grey;
+    if (status.contains('Active')) color = Colors.green;
+    if (status.contains('Assignment')) color = Colors.blue;
+    if (status.contains('Leave')) color = Colors.orange;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(color: color.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
+      child: Text(status, textAlign: TextAlign.center, style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w900)),
+    );
+  }
+
+  Widget _skillChip(String label) {
+    if (label.isEmpty) return const SizedBox.shrink();
+    return Chip(
+      label: Text(label, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+      backgroundColor: const Color(0xFFF0F2F5),
+      padding: EdgeInsets.zero,
+      visualDensity: VisualDensity.compact,
+    );
+  }
+
+  Widget _metaInfo(IconData icon, String text) {
+    return Row(children: [
+      Icon(icon, size: 16, color: AppColors.primary),
+      const SizedBox(width: 6),
+      Text(text, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+    ]);
   }
 }

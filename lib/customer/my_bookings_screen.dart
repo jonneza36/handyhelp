@@ -57,7 +57,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
 
   Future<void> _editBooking(BookingModel booking) async {
     final notesController = TextEditingController(text: booking.notes ?? '');
-    final paymentMethodController = TextEditingController(text: booking.paymentMethod ?? 'Pay after service');
+    final paymentMethodController = TextEditingController(text: booking.paymentMethod ?? 'Pay Later');
     DateTime selectedDate = booking.bookingDate;
 
     final confirmed = await showModalBottomSheet<bool>(
@@ -113,6 +113,21 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
                     decoration: const InputDecoration(labelText: 'Notes'),
                   ),
                   const SizedBox(height: 16),
+                  if (booking.status.toLowerCase() == 'pending')
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton(
+                          onPressed: () {
+                            Navigator.pop(context);
+                            _cancelBooking(booking);
+                          },
+                          style: OutlinedButton.styleFrom(foregroundColor: Colors.redAccent, side: const BorderSide(color: Colors.redAccent)),
+                          child: const Text('Cancel Request'),
+                        ),
+                      ),
+                    ),
                   SizedBox(
                     width: double.infinity,
                     child: ElevatedButton(
@@ -148,31 +163,21 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
     paymentMethodController.dispose();
   }
 
-  Future<void> _confirmBooking(BookingModel booking) async {
-    await _runAction(
-      () => _bookingService.updateBooking(
-        bookingId: booking.id,
-        status: 'confirmed',
-      ),
-      'Booking confirmed',
-    );
-  }
-
   Future<void> _cancelBooking(BookingModel booking) async {
     final shouldDelete = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Cancel booking?'),
-        content: const Text('This will permanently remove the booking from your account.'),
+        content: const Text('This will notify the admin that you wish to cancel this service request.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Keep')),
-          ElevatedButton(onPressed: () => Navigator.pop(context, true), child: const Text('Cancel booking')),
+          ElevatedButton(onPressed: () => Navigator.pop(context, true), child: const Text('Confirm Cancel')),
         ],
       ),
     );
 
     if (shouldDelete == true) {
-      await _runAction(() => _bookingService.deleteBooking(booking.id), 'Booking cancelled');
+      await _runAction(() => _bookingService.cancelBooking(booking.id), 'Booking cancelled');
     }
   }
 
@@ -187,12 +192,16 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
         ? const Color(0xFFE6F4EF)
         : lower.contains('pending')
             ? const Color(0xFFFFF2D9)
-            : const Color(0xFFEAF1F8);
+            : lower.contains('cancel')
+                ? const Color(0xFFFFEBEE)
+                : const Color(0xFFEAF1F8);
     final foreground = lower.contains('confirm')
         ? const Color(0xFF1C7C54)
         : lower.contains('pending')
             ? const Color(0xFF9A6A00)
-            : const Color(0xFF47617A);
+            : lower.contains('cancel')
+                ? const Color(0xFFC62828)
+                : const Color(0xFF47617A);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -398,7 +407,16 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
                 children: [
                   _statusChip(booking.status),
                   const SizedBox(height: 10),
-                  const Icon(Icons.chevron_right, color: AppColors.textSecondary),
+                  if (booking.status.toLowerCase() == 'pending')
+                    IconButton(
+                      onPressed: () => _cancelBooking(booking),
+                      icon: const Icon(Icons.cancel_outlined, color: Colors.redAccent, size: 20),
+                      tooltip: 'Cancel Request',
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(),
+                    )
+                  else
+                    const Icon(Icons.chevron_right, color: AppColors.textSecondary),
                 ],
               ),
             ],

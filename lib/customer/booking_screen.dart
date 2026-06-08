@@ -18,7 +18,7 @@ class _BookingScreenState extends State<BookingScreen> {
   final TextEditingController notesController = TextEditingController();
   DateTime _selectedDate = DateTime.now().add(const Duration(days: 1));
   bool _isSubmitting = false;
-  String _paymentMethod = 'Pay after service';
+  String _paymentMethod = 'Pay Later';
   bool _acknowledged = false;
 
   String _formatDate(DateTime date) {
@@ -64,7 +64,7 @@ class _BookingScreenState extends State<BookingScreen> {
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Booking created successfully')),
+        const SnackBar(content: Text('Booking request submitted')),
       );
       Navigator.pushReplacement(
         context,
@@ -195,283 +195,194 @@ class _BookingScreenState extends State<BookingScreen> {
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: AppBar(
-        title: const Text('Book Service'),
+        title: const Text('Complete Booking', style: TextStyle(fontWeight: FontWeight.w800)),
         backgroundColor: Colors.white,
         foregroundColor: AppColors.textPrimary,
         elevation: 0,
+        centerTitle: true,
       ),
-      body: ListView(
-        padding: const EdgeInsets.only(bottom: 20),
+      body: Column(
         children: [
-          Container(
-            margin: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [AppColors.primaryDark, AppColors.primary, AppColors.primaryLight],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(28),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.primary.withOpacity(0.18),
-                  blurRadius: 24,
-                  offset: const Offset(0, 12),
-                ),
-              ],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
               children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 56,
-                      height: 56,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.16),
-                        borderRadius: BorderRadius.circular(18),
-                      ),
-                      child: const Icon(Icons.calendar_month_outlined, color: Colors.white, size: 30),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                _sectionCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
                         children: [
-                          const Text(
-                            'Complete your booking',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 22,
-                              fontWeight: FontWeight.w800,
+                          Container(width: 3, height: 14, margin: const EdgeInsets.only(right: 8), decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(2))),
+                          const Text('Service Summary', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.textPrimary)),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Container(
+                            width: 64,
+                            height: 64,
+                            decoration: BoxDecoration(
+                              color: AppColors.primary.withOpacity(0.1),
+                              borderRadius: BorderRadius.circular(16),
                             ),
+                            child: const Icon(Icons.handyman_outlined, color: AppColors.primary, size: 28),
                           ),
-                          const SizedBox(height: 6),
-                          Text(
-                            widget.service.name,
-                            style: const TextStyle(color: Colors.white70),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(widget.service.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.textPrimary)),
+                                const SizedBox(height: 4),
+                                Text('₱${widget.service.price.toStringAsFixed(2)}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.primary)),
+                              ],
+                            ),
                           ),
                         ],
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 18),
-                Row(
-                  children: [
-                    _summaryChip(icon: Icons.payments_outlined, label: 'Price', value: '\$${widget.service.price.toStringAsFixed(2)}'),
-                    const SizedBox(width: 10),
-                    _summaryChip(icon: Icons.event_available_outlined, label: 'Date', value: _formatDate(_selectedDate)),
-                  ],
+                const SizedBox(height: 16),
+                _sectionCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Schedule & Payment', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 16),
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const CircleAvatar(backgroundColor: Color(0xFFF0F7F3), child: Icon(Icons.event_outlined, color: AppColors.primary, size: 20)),
+                        title: const Text('Service Date', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                        subtitle: Text(_formatDate(_selectedDate), style: const TextStyle(fontSize: 13)),
+                        trailing: TextButton(onPressed: _pickDate, child: const Text('Reschedule')),
+                      ),
+                      const Divider(height: 24),
+                      const Text('Choose Payment Method', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                      const SizedBox(height: 12),
+                      _paymentOption(
+                        value: 'Pay Later',
+                        title: 'Pay Later',
+                        subtitle: 'Payment via QR code after service.',
+                        icon: Icons.qr_code_scanner_rounded,
+                      ),
+                      const SizedBox(height: 10),
+                      _paymentOption(
+                        value: 'Credit / Debit Card',
+                        title: 'Credit / Debit Card',
+                        subtitle: 'Visa, Mastercard, or AMEX.',
+                        icon: Icons.credit_card_outlined,
+                      ),
+                      const SizedBox(height: 10),
+                      _paymentOption(
+                        value: 'Digital Wallet',
+                        title: 'Digital Wallet',
+                        subtitle: 'GCash or Maya payments.',
+                        icon: Icons.account_balance_wallet_outlined,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                _sectionCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Additional Notes', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: notesController,
+                        maxLines: 3,
+                        decoration: InputDecoration(
+                          hintText: 'e.g. Please bring a ladder...',
+                          hintStyle: const TextStyle(fontSize: 14, color: Colors.grey),
+                          filled: true,
+                          fillColor: const Color(0xFFF9FBF9),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFFE8F0EA))),
+                          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFFE8F0EA))),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFF9EE),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: const Color(0xFFFFE7B8)),
+                  ),
+                  child: Column(
+                    children: [
+                      Row(
+                        children: const [
+                          Icon(Icons.report_problem_outlined, color: Color(0xFFB47F00), size: 20),
+                          SizedBox(width: 10),
+                          Text('Cancellation Policy', style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFFB47F00))),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Bookings cannot be cancelled or modified within 30 minutes of confirmation to ensure provider availability.',
+                        style: TextStyle(fontSize: 12, height: 1.5, color: Color(0xFF6B5829)),
+                      ),
+                      const SizedBox(height: 12),
+                      Theme(
+                        data: ThemeData(unselectedWidgetColor: const Color(0xFFB47F00)),
+                        child: CheckboxListTile(
+                          contentPadding: EdgeInsets.zero,
+                          value: _acknowledged,
+                          onChanged: (v) => setState(() => _acknowledged = v ?? false),
+                          activeColor: const Color(0xFFB47F00),
+                          controlAffinity: ListTileControlAffinity.leading,
+                          title: const Text('I understand and agree', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFFB47F00))),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: _sectionCard(
-              child: Row(
-                children: [
-                  Container(
-                    width: 54,
-                    height: 54,
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [AppColors.primaryDark, AppColors.primaryLight],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    child: Text(
-                      widget.service.name.isNotEmpty ? widget.service.name[0].toUpperCase() : '?',
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 20),
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          widget.service.name,
-                          style: const TextStyle(
-                            color: AppColors.textPrimary,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          widget.service.description,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: AppColors.textSecondary, height: 1.4),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFEAF5EF),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      '\$${widget.service.price.toStringAsFixed(2)}',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+          Container(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 20, offset: const Offset(0, -5))],
             ),
-          ),
-          const SizedBox(height: 14),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: _sectionCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Booking details',
-                    style: TextStyle(
-                      color: AppColors.textPrimary,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                    ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text('Total Price', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                      Text('₱${widget.service.price.toStringAsFixed(2)}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: AppColors.textPrimary)),
+                    ],
                   ),
-                  const SizedBox(height: 14),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: Container(
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEAF5EF),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: const Icon(Icons.event_outlined, color: AppColors.primary),
-                    ),
-                    title: const Text('Selected date', style: TextStyle(fontWeight: FontWeight.w700)),
-                    subtitle: Text(_formatDate(_selectedDate)),
-                    trailing: TextButton(
-                      onPressed: _pickDate,
-                      child: const Text('Change'),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  const Text(
-                    'Payment method',
-                    style: TextStyle(
-                      color: AppColors.textPrimary,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  _paymentOption(
-                    value: 'Pay after service',
-                    title: 'Pay after service',
-                    subtitle: 'Pay once the job is completed.',
-                    icon: Icons.payments_outlined,
-                  ),
-                  const SizedBox(height: 10),
-                  _paymentOption(
-                    value: 'GCash',
-                    title: 'GCash',
-                    subtitle: 'Fast digital payment.',
-                    icon: Icons.account_balance_wallet_outlined,
-                  ),
-                  const SizedBox(height: 14),
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF8FBF9),
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: const Color(0xFFDCE7DF)),
-                    ),
-                    child: const Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(Icons.info_outline, size: 18, color: AppColors.primary),
-                        SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            'Bookings cannot be cancelled within 30 minutes after confirmation.',
-                            style: TextStyle(color: AppColors.textSecondary, height: 1.45),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: _acknowledged,
-                    onChanged: (v) => setState(() => _acknowledged = v ?? false),
-                    activeColor: AppColors.primary,
-                    title: const Text(
-                      'I acknowledge the cancellation policy',
-                      style: TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: notesController,
-                    maxLines: 4,
-                    decoration: InputDecoration(
-                      hintText: 'Add notes for the provider',
-                      filled: true,
-                      fillColor: AppColors.surface,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        borderSide: BorderSide.none,
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        borderSide: const BorderSide(color: Color(0xFFDCE7DF)),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        borderSide: const BorderSide(color: AppColors.primary, width: 1.2),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 18),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 15),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-                  elevation: 0,
                 ),
-                onPressed: (_isSubmitting || !_acknowledged) ? null : _bookService,
-                icon: _isSubmitting
-                    ? const SizedBox(
-                        height: 18,
-                        width: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                      )
-                    : const Icon(Icons.check_circle_outline, color: Colors.white),
-                label: Text(_isSubmitting ? 'Submitting...' : 'Confirm Booking'),
-              ),
+                const SizedBox(width: 16),
+                Expanded(
+                  flex: 2,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      elevation: 0,
+                    ),
+                    onPressed: (_isSubmitting || !_acknowledged) ? null : _bookService,
+                    child: _isSubmitting
+                        ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        : const Text('Submit Request', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                  ),
+                ),
+              ],
             ),
           ),
         ],

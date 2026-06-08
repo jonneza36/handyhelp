@@ -6,6 +6,7 @@ class ServiceModel {
 		required this.price,
 		this.category,
 		this.imageUrl,
+		this.team,
 		this.providerName,
 	});
 
@@ -15,6 +16,7 @@ class ServiceModel {
 	final double price;
 	final String? category;
 	final String? imageUrl;
+	final String? team;
 	final String? providerName;
 
 	factory ServiceModel.fromJson(Map<String, dynamic> json) {
@@ -25,6 +27,7 @@ class ServiceModel {
 			price: _parsePrice(json['price']),
 			category: json['category']?.toString(),
 			imageUrl: json['image_url']?.toString(),
+			team: json['team']?.toString(),
 			providerName: json['provider_name']?.toString(),
 		);
 	}
@@ -37,6 +40,7 @@ class ServiceModel {
 			'price': price,
 			'category': category,
 			'image_url': imageUrl,
+			'team': team,
 			'provider_name': providerName,
 		};
 	}

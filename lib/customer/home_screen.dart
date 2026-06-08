@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:handyhelp/admin/admin_dashboard.dart';
+import 'package:handyhelp/customer/booking_detail_screen.dart';
 import 'package:handyhelp/customer/profile_screen.dart';
 import 'package:handyhelp/customer/service_details_screen.dart';
 import 'package:handyhelp/models/booking_model.dart';
+import 'package:handyhelp/models/notification_model.dart';
 import 'package:handyhelp/models/service_model.dart';
 import 'package:handyhelp/screens/settings_screen.dart';
 import 'package:handyhelp/services/auth_service.dart';
 import 'package:handyhelp/services/booking_service.dart';
+import 'package:handyhelp/services/notification_service.dart';
 import 'package:handyhelp/services/service_service.dart';
 import 'package:handyhelp/utils/constants.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -22,9 +25,11 @@ class _HomeScreenState extends State<HomeScreen> {
   final AuthService _authService = AuthService();
   final ServiceService _serviceService = ServiceService();
   final BookingService _bookingService = BookingService();
+  final NotificationService _notificationService = NotificationService();
 
   late Future<List<ServiceModel>> _servicesFuture;
   late Future<List<BookingModel>> _bookingsFuture;
+  late Future<List<NotificationModel>> _notificationsFuture;
 
   String? _userName;
   String? _avatarUrl;
@@ -47,6 +52,7 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     _servicesFuture = _serviceService.fetchServices();
     _bookingsFuture = _bookingService.fetchBookings();
+    _loadNotifications();
     _loadUser();
   }
 
@@ -57,6 +63,13 @@ class _HomeScreenState extends State<HomeScreen> {
       _avatarUrl = user?.userMetadata?['avatar_url']?.toString();
       _userRole = user?.userMetadata?['role']?.toString();
     });
+  }
+
+  void _loadNotifications() {
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user != null) {
+      _notificationsFuture = _notificationService.fetchNotifications(user.id);
+    }
   }
 
   Future<void> _logout() async {
@@ -76,8 +89,9 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       _servicesFuture = _serviceService.fetchServices();
       _bookingsFuture = _bookingService.fetchBookings();
+      _loadNotifications();
     });
-    await Future.wait([_servicesFuture, _bookingsFuture]);
+    await Future.wait([_servicesFuture, _bookingsFuture, _notificationsFuture]);
   }
 
   List<ServiceModel> _filteredServices(List<ServiceModel> services) {
@@ -156,7 +170,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   SizedBox(height: 2),
                   Text(
-                    'Houston, TX',
+                    'Davao City, Philippines',
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: 15,
@@ -167,6 +181,12 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const Spacer(),
               _buildAvatarButton(),
+              const SizedBox(width: 8),
+              IconButton(
+                onPressed: () => setState(() => _selectedTab = 2),
+                icon: const Icon(Icons.notifications_active_outlined, color: Colors.white),
+                tooltip: 'Notifications',
+              ),
             ],
           ),
           const SizedBox(height: 18),
@@ -261,7 +281,7 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               Expanded(
                 child: _StatChip(
-                  icon: Icons.verified_outlined,
+                  icon: Icons.verified_user_rounded,
                   label: 'Trusted pros',
                   value: '120+',
                 ),
@@ -286,11 +306,21 @@ class _HomeScreenState extends State<HomeScreen> {
       padding: const EdgeInsets.fromLTRB(18, 22, 18, 10),
       child: Row(
         children: [
+          Container(
+            width: 4,
+            height: 18,
+            margin: const EdgeInsets.only(right: 10),
+            decoration: BoxDecoration(
+              color: AppColors.primary,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
           Text(
             title,
             style: const TextStyle(
-              fontSize: 16,
+              fontSize: 17,
               fontWeight: FontWeight.w800,
+              letterSpacing: 0.2,
               color: AppColors.textPrimary,
             ),
           ),
@@ -415,12 +445,28 @@ class _HomeScreenState extends State<HomeScreen> {
                       style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
                     ),
                     const SizedBox(height: 8),
-                    Text(
-                      '\$${service.price.toStringAsFixed(2)}',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.primary,
-                      ),
+                    Row(
+                      children: [
+                        Text(
+                          '₱${service.price.toStringAsFixed(2)}',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w900,
+                            color: AppColors.primary,
+                            fontSize: 16,
+                          ),
+                        ),
+                        const Spacer(),
+                        const Icon(Icons.star_rounded, color: Colors.amber, size: 18),
+                        const SizedBox(width: 4),
+                        const Text(
+                          '4.8',
+                          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                        ),
+                        const Text(
+                          ' (120)',
+                          style: TextStyle(color: AppColors.textSecondary, fontSize: 11),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -574,50 +620,57 @@ class _HomeScreenState extends State<HomeScreen> {
             separatorBuilder: (_, __) => const SizedBox(height: 12),
             itemBuilder: (context, index) {
               final booking = bookings[index];
-              return Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(22),
-                  border: Border.all(color: const Color(0xFFE3EAF2)),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.03),
-                      blurRadius: 14,
-                      offset: const Offset(0, 8),
-                    ),
-                  ],
+              return InkWell(
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (context) => BookingDetailScreen(booking: booking)),
                 ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 52,
-                      height: 52,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFE4F1EE),
-                        borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(22),
+                child: Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(color: const Color(0xFFE3EAF2)),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.03),
+                        blurRadius: 14,
+                        offset: const Offset(0, 8),
                       ),
-                      child: const Icon(Icons.event_available, color: AppColors.primary),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            booking.serviceName,
-                            style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.textPrimary),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            booking.bookingDate.toLocal().toString().split(' ').first,
-                            style: const TextStyle(color: Color(0xFF6B7A90)),
-                          ),
-                        ],
+                    ],
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 52,
+                        height: 52,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE4F1EE),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: const Icon(Icons.event_available, color: AppColors.primary),
                       ),
-                    ),
-                    _statusChip(booking.status),
-                  ],
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              booking.serviceName,
+                              style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.textPrimary),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              booking.bookingDate.toLocal().toString().split(' ').first,
+                              style: const TextStyle(color: Color(0xFF6B7A90)),
+                            ),
+                          ],
+                        ),
+                      ),
+                      _statusChip(booking.status),
+                    ],
+                  ),
                 ),
               );
             },
@@ -702,7 +755,7 @@ class _HomeScreenState extends State<HomeScreen> {
             );
           },
         ),
-        if (_userRole == 'admin')
+        if (Supabase.instance.client.auth.currentUser?.email == 'handyhelpadmin@gmail.com')
           _ProfileActionTile(
             icon: Icons.admin_panel_settings_outlined,
             title: 'Admin dashboard',
@@ -723,6 +776,142 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Widget _buildNotificationsTab() {
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) {
+      return const Center(child: Text('Please log in to view notifications'));
+    }
+
+    return RefreshIndicator(
+      onRefresh: _refresh,
+      child: FutureBuilder<List<NotificationModel>>(
+        future: _notificationsFuture,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          final notifications = snapshot.data ?? [];
+
+          return ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(18),
+            children: [
+              const Text(
+                'Notifications',
+                style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
+              ),
+              const SizedBox(height: 20),
+              if (notifications.isEmpty)
+                Center(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 100),
+                    child: Column(
+                      children: [
+                        Icon(Icons.notifications_none_rounded, size: 64, color: AppColors.textSecondary.withOpacity(0.2)),
+                        const SizedBox(height: 16),
+                        const Text(
+                          'No notifications yet',
+                          style: TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.w600),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              else
+                ...notifications.map((n) => _buildNotificationItemFromModel(n)),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildNotificationItemFromModel(NotificationModel notification) {
+    IconData icon = Icons.notifications_outlined;
+    Color color = AppColors.primary;
+    String title = 'Notification';
+
+    switch (notification.notificationType) {
+      case 'confirmation':
+        icon = Icons.check_circle_outline_rounded;
+        color = Colors.green;
+        title = 'Booking Confirmed';
+        break;
+      case 'decline':
+        icon = Icons.cancel_outlined;
+        color = Colors.redAccent;
+        title = 'Booking Declined';
+        break;
+      case 'admin_broadcast':
+        icon = Icons.campaign_outlined;
+        color = Colors.blue;
+        title = 'System Alert';
+        break;
+    }
+
+    // Simple time formatting
+    final date = notification.createdAt;
+    final timeStr = '${date.hour}:${date.minute.toString().padLeft(2, '0')}';
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: notification.isRead ? Colors.white : const Color(0xFFF0F7F3),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFE3EAF2)),
+        boxShadow: notification.isRead 
+            ? null 
+            : [BoxShadow(color: color.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, 4))],
+      ),
+      child: Row(
+        children: [
+          CircleAvatar(
+            backgroundColor: color.withOpacity(0.1),
+            child: Icon(icon, color: color, size: 20),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+                const SizedBox(height: 2),
+                Text(notification.message, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.4)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(timeStr, style: const TextStyle(fontSize: 11, color: Colors.grey, fontWeight: FontWeight.w600)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildNotificationItem({required String title, required String subtitle, required String time, required IconData icon, required Color color}) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFE3EAF2)),
+      ),
+      child: Row(
+        children: [
+          CircleAvatar(backgroundColor: color.withOpacity(0.1), child: Icon(icon, color: color)),
+          const SizedBox(width: 14),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+            Text(subtitle, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+          ])),
+          Text(time, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+        ],
+      ),
+    );
+  }
+
   Widget _buildMoreTab() {
     return _buildProfileTab();
   }
@@ -734,6 +923,8 @@ class _HomeScreenState extends State<HomeScreen> {
       case 1:
         return _buildBookingsTab();
       case 2:
+        return _buildNotificationsTab();
+      case 3:
         return _buildProfileTab();
       default:
         return _buildHomeTab(context);
@@ -803,8 +994,9 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Row(
             children: [
               _bottomNavItem(0, Icons.home_rounded, 'Home'),
-              _bottomNavItem(1, Icons.event_available_outlined, 'Bookings'),
-              _bottomNavItem(2, Icons.person_outline, 'Profile'),
+              _bottomNavItem(1, Icons.calendar_today_rounded, 'Bookings'),
+              _bottomNavItem(2, Icons.notifications_none_rounded, 'Notifications'),
+              _bottomNavItem(3, Icons.person_outline, 'Profile'),
             ],
           ),
         ),

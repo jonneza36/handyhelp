@@ -11,67 +11,144 @@ class AdminHomeView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(24),
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(32),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Welcome back, admin!',
-            style: TextStyle(fontSize: 32, fontWeight: FontWeight.w700),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: const Text(
+                      'DASHBOARD',
+                      style: TextStyle(color: AppColors.primary, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.2),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'System Overview',
+                    style: TextStyle(fontSize: 32, fontWeight: FontWeight.w900, letterSpacing: -1.2, color: AppColors.textPrimary),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Platform management console. Here is what is happening today.',
+                    style: TextStyle(fontSize: 15, color: AppColors.textSecondary),
+                  ),
+                ],
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withOpacity(0.08),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.primary.withOpacity(0.1)),
+                ),
+                child: Row(
+                  children: const [
+                    Icon(Icons.calendar_today_rounded, size: 16, color: AppColors.primary),
+                    SizedBox(width: 10),
+                    Text('Oct 24, 2023', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.primary)),
+                  ],
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 12),
-          const Text(
-            'Use the sidebar or the quick action cards below to manage bookings, services, customers, providers, and reviews.',
-            style: TextStyle(fontSize: 16, color: Colors.black54, height: 1.4),
+          const SizedBox(height: 32),
+          // Pro Stats Row
+          Row(
+            children: [
+              _buildStatCard('Total Revenue', '₱128,450', Icons.payments_rounded, Colors.green),
+              const SizedBox(width: 20),
+              _buildStatCard('Active Bookings', '42', Icons.assignment_turned_in_rounded, Colors.blue),
+              const SizedBox(width: 20),
+              _buildStatCard('Pending Approvals', '12', Icons.pending_actions_rounded, Colors.orange),
+            ],
           ),
-          const SizedBox(height: 24),
-          Expanded(
-            child: GridView.count(
-              crossAxisCount: 2,
-              crossAxisSpacing: 16,
-              mainAxisSpacing: 16,
-              childAspectRatio: 3 / 2,
-              children: [
-                _buildActionCard(
-                  context,
-                  icon: Icons.event_note_outlined,
-                  title: 'Bookings',
-                  description: 'View and manage upcoming bookings',
-                  index: 2,
-                ),
-                _buildActionCard(
-                  context,
-                  icon: Icons.room_service_outlined,
-                  title: 'Services',
-                  description: 'Edit service offerings and categories',
-                  index: 3,
-                ),
-                _buildActionCard(
-                  context,
-                  icon: Icons.people_outline,
-                  title: 'Customers',
-                  description: 'Inspect customer accounts and activity',
-                  index: 4,
-                ),
-                _buildActionCard(
-                  context,
-                  icon: Icons.handyman_outlined,
-                  title: 'Providers',
-                  description: 'Manage service providers and teams',
-                  index: 5,
-                ),
-                _buildActionCard(
-                  context,
-                  icon: Icons.star_outline,
-                  title: 'Reviews',
-                  description: 'Monitor feedback and ratings',
-                  index: 6,
-                ),
-              ],
-            ),
+          const SizedBox(height: 40),
+          const Text(
+            'Management Modules',
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 20),
+          GridView.count(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            crossAxisCount: 3,
+            crossAxisSpacing: 20,
+            mainAxisSpacing: 20,
+            childAspectRatio: 1.4,
+            children: [
+              _buildActionCard(
+                context,
+                icon: Icons.event_note_outlined,
+                title: 'Bookings',
+                description: 'Verify and schedule requests',
+                index: 1,
+              ),
+              _buildActionCard(
+                context,
+                icon: Icons.room_service_outlined,
+                title: 'Services',
+                description: 'Manage catalog & pricing',
+                index: 2,
+              ),
+              _buildActionCard(
+                context,
+                icon: Icons.people_outline,
+                title: 'Customers',
+                description: 'Manage client accounts and activity',
+                index: 3,
+              ),
+              _buildActionCard(
+                context,
+                icon: Icons.handyman_outlined,
+                title: 'Providers',
+                description: 'Manage specialized teams',
+                index: 4,
+              ),
+            ],
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildStatCard(String label, String value, IconData icon, Color color) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(24),
+          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 20, offset: const Offset(0, 10))],
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: color.withOpacity(0.1), borderRadius: BorderRadius.circular(16)),
+              child: Icon(icon, color: color, size: 28),
+            ),
+            const SizedBox(width: 20),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: const TextStyle(fontSize: 13, color: AppColors.textSecondary, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 4),
+                Text(value, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

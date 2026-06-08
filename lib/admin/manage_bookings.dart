@@ -98,135 +98,182 @@ class _ManageBookingsState extends State<ManageBookings> {
 	@override
 	Widget build(BuildContext context) {
 		return Scaffold(
-			backgroundColor: const Color(0xFFF8FAF9),
-			appBar: AppBar(
-				title: const Text('Admin Console'),
-				backgroundColor: AppColors.primaryDark,
-				foregroundColor: Colors.white,
-				elevation: 0,
-			),
-			body: Column(
-				children: [
-					Container(
-						width: double.infinity,
-						padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
-						decoration: const BoxDecoration(
-							gradient: LinearGradient(
-								colors: [AppColors.primaryDark, AppColors.primary],
-								begin: Alignment.topCenter,
-								end: Alignment.bottomCenter,
-							),
-							borderRadius: BorderRadius.vertical(bottom: Radius.circular(36)),
-						),
-						child: Column(
-							crossAxisAlignment: CrossAxisAlignment.start,
-							children: [
-								const Text(
-									'Manage Bookings',
-									style: TextStyle(
-										color: Colors.white,
-										fontSize: 28,
-										fontWeight: FontWeight.w900,
-										letterSpacing: -0.5,
-									),
-								),
-								const SizedBox(height: 6),
-								Text(
-									'Review and confirm service requests from customers.',
-									style: TextStyle(
-										color: Colors.white.withOpacity(0.8),
-										fontSize: 15,
-									),
-								),
-							],
-						),
-					),
-					if (!_isLoading && _allBookings.isNotEmpty)
-						Padding(
-							padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-							child: Row(
-								children: [
-									_buildSummaryTile(
-										'Pending',
-										_allBookings.where((b) => b.confirmationStatus == 'pending').length.toString(),
-										Icons.hourglass_empty_outlined,
-									),
-									const SizedBox(width: 12),
-									_buildSummaryTile(
-										'Confirmed',
-										_allBookings.where((b) => b.confirmationStatus == 'confirmed').length.toString(),
-										Icons.verified_outlined,
-									),
-								],
-							),
-						),
-					Padding(
-						padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-						child: Column(
-							children: [
-								TextField(
-									onChanged: _onSearchChanged,
-									decoration: InputDecoration(
-										hintText: 'Search service or ID...',
-										filled: true,
-										fillColor: Colors.white,
-										prefixIcon: const Icon(Icons.search_outlined, color: AppColors.textSecondary),
-										border: OutlineInputBorder(
-											borderRadius: BorderRadius.circular(16),
-											borderSide: const BorderSide(color: Color(0xFFE8F0EA)),
+			backgroundColor: const Color(0xFFF4F7FB),
+			body: RefreshIndicator(
+				onRefresh: _loadBookings,
+				color: AppColors.primary,
+				child: CustomScrollView(
+					slivers: [
+						SliverToBoxAdapter(
+							child: Container(
+								padding: const EdgeInsets.fromLTRB(32, 48, 32, 24),
+								decoration: const BoxDecoration(
+									color: Colors.white,
+									borderRadius: BorderRadius.vertical(bottom: Radius.circular(32)),
+									boxShadow: [
+										BoxShadow(
+											color: Color(0x0A000000),
+											blurRadius: 25,
+											offset: Offset(0, 12),
 										),
-										enabledBorder: OutlineInputBorder(
-											borderRadius: BorderRadius.circular(16),
-											borderSide: const BorderSide(color: Color(0xFFE8F0EA)),
-										),
-										contentPadding: const EdgeInsets.symmetric(vertical: 0),
-									),
+									],
 								),
-								const SizedBox(height: 12),
-								SingleChildScrollView(
-									scrollDirection: Axis.horizontal,
-									child: Row(
+								child: Column(
+									crossAxisAlignment: CrossAxisAlignment.start,
+									children: [
+										Row(
+											mainAxisAlignment: MainAxisAlignment.spaceBetween,
+											children: [
+												Container(
+													padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+													decoration: BoxDecoration(
+														color: AppColors.primary.withOpacity(0.1),
+														borderRadius: BorderRadius.circular(6),
+													),
+													child: const Text('OPERATIONS', style: TextStyle(color: AppColors.primary, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
+												),
+												IconButton(
+													onPressed: _loadBookings,
+													icon: const Icon(Icons.refresh_rounded, color: AppColors.primary),
+													style: IconButton.styleFrom(
+														backgroundColor: AppColors.primary.withOpacity(0.1),
+													),
+												),
+											],
+										),
+										const SizedBox(height: 12),
+										const Text(
+											'Booking Requests',
+											style: TextStyle(fontSize: 32, fontWeight: FontWeight.w900, letterSpacing: -1.2, color: AppColors.textPrimary),
+										),
+										const SizedBox(height: 4),
+										const Text(
+											'Verify and approve service requests from customers.',
+											style: TextStyle(fontSize: 15, color: AppColors.textSecondary),
+										),
+										const SizedBox(height: 28),
+										if (!_isLoading)
+											Row(
+												children: [
+													_buildStatCard(
+														'Pending Requests',
+														_allBookings.where((b) => b.confirmationStatus == 'pending').length.toString(),
+														Icons.hourglass_empty_rounded,
+														Colors.orange,
+													),
+													const SizedBox(width: 20),
+													_buildStatCard(
+														'Confirmed Bookings',
+														_allBookings.where((b) => b.confirmationStatus == 'confirmed').length.toString(),
+														Icons.verified_user_rounded,
+														AppColors.primary,
+													),
+												],
+											),
+									],
+								),
+							),
+						),
+						SliverToBoxAdapter(
+							child: Padding(
+								padding: const EdgeInsets.fromLTRB(32, 32, 32, 16),
+								child: Column(
+									crossAxisAlignment: CrossAxisAlignment.start,
+									children: [
+										Row(
+											children: [
+												Expanded(
+													child: Container(
+														decoration: BoxDecoration(
+															boxShadow: [
+																BoxShadow(
+																	color: Colors.black.withOpacity(0.03),
+																	blurRadius: 10,
+																	offset: const Offset(0, 4),
+																),
+															],
+														),
+														child: TextField(
+															onChanged: _onSearchChanged,
+															decoration: InputDecoration(
+																hintText: 'Search by service name or customer ID...',
+																filled: true,
+																fillColor: Colors.white,
+																prefixIcon: const Icon(Icons.search_rounded, color: AppColors.primary),
+																border: OutlineInputBorder(
+																	borderRadius: BorderRadius.circular(16),
+																	borderSide: BorderSide.none,
+																),
+																enabledBorder: OutlineInputBorder(
+																	borderRadius: BorderRadius.circular(16),
+																	borderSide: BorderSide.none,
+																),
+															),
+														),
+													),
+												),
+											],
+										),
+										const SizedBox(height: 20),
+										SingleChildScrollView(
+											scrollDirection: Axis.horizontal,
+											child: Row(
+												children: [
+													_buildFilterChip('All Requests', 'all'),
+													const SizedBox(width: 12),
+													_buildFilterChip('Pending', 'pending'),
+													const SizedBox(width: 12),
+													_buildFilterChip('Confirmed', 'confirmed'),
+													const SizedBox(width: 12),
+													_buildFilterChip('Cancelled', 'declined'),
+												],
+											),
+										),
+									],
+								),
+							),
+						),
+						if (_isLoading)
+							const SliverFillRemaining(
+								child: Center(child: CircularProgressIndicator(color: AppColors.primary)),
+							)
+						else if (_filteredBookings.isEmpty)
+							SliverFillRemaining(
+								child: Center(
+									child: Column(
+										mainAxisAlignment: MainAxisAlignment.center,
 										children: [
-											_buildFilterChip('All', 'all'),
-											const SizedBox(width: 8),
-											_buildFilterChip('Pending', 'pending'),
-											const SizedBox(width: 8),
-											_buildFilterChip('Confirmed', 'confirmed'),
-											const SizedBox(width: 8),
-											_buildFilterChip('Cancelled', 'declined'),
+											Icon(Icons.inbox_rounded, size: 64, color: AppColors.primary.withOpacity(0.2)),
+											const SizedBox(height: 16),
+											const Text(
+												'No bookings match your criteria',
+												style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+											),
 										],
 									),
 								),
-							],
-						),
-					),
-					Expanded(
-						child: _isLoading
-								? const Center(child: CircularProgressIndicator())
-								: _filteredBookings.isEmpty
-										? Center(
-												child: Column(
-													mainAxisAlignment: MainAxisAlignment.center,
-													children: [
-														Icon(Icons.inbox_outlined, size: 48, color: AppColors.primary.withOpacity(0.3)),
-														const SizedBox(height: 12),
-														const Text('No bookings found', style: TextStyle(color: AppColors.textSecondary)),
-													],
+							)
+						else
+							SliverPadding(
+								padding: const EdgeInsets.fromLTRB(32, 0, 32, 40),
+								sliver: SliverList(
+									delegate: SliverChildBuilderDelegate(
+										(context, index) {
+											final booking = _filteredBookings[index];
+											return Padding(
+												padding: const EdgeInsets.only(bottom: 16),
+												child: BookingCard(
+													booking: booking,
+													onTap: () => _showBookingDetails(booking),
 												),
-											)
-										: ListView.builder(
-												padding: const EdgeInsets.symmetric(horizontal: 20),
-												itemCount: _filteredBookings.length,
-												itemBuilder: (context, index) {
-													final booking = _filteredBookings[index];
-													return BookingCard(
-														booking: booking,
-														onTap: () => _showBookingDetails(booking),
-													);
-												},
-											),
-					),
-				],
+											);
+										},
+										childCount: _filteredBookings.length,
+									),
+								),
+							),
+					],
+				),
 			),
 		);
 	}
@@ -268,24 +315,34 @@ class _ManageBookingsState extends State<ManageBookings> {
 		);
 	}
 
-	Widget _buildSummaryTile(String label, String value, IconData icon) {
+	Widget _buildStatCard(String label, String value, IconData icon, Color color) {
 		return Expanded(
 			child: Container(
-				padding: const EdgeInsets.all(16),
+				padding: const EdgeInsets.all(24),
 				decoration: BoxDecoration(
 					color: Colors.white,
-					borderRadius: BorderRadius.circular(20),
-					border: Border.all(color: const Color(0xFFE8F0EA)),
+					borderRadius: BorderRadius.circular(24),
+					boxShadow: [
+						BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 15, offset: const Offset(0, 8)),
+					],
 				),
 				child: Row(
 					children: [
-						Icon(icon, color: AppColors.primary, size: 20),
-						const SizedBox(width: 12),
+						Container(
+							padding: const EdgeInsets.all(12),
+							decoration: BoxDecoration(
+								color: color.withOpacity(0.1),
+								borderRadius: BorderRadius.circular(16),
+							),
+							child: Icon(icon, color: color, size: 28),
+						),
+						const SizedBox(width: 20),
 						Column(
 							crossAxisAlignment: CrossAxisAlignment.start,
 							children: [
-								Text(value, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-								Text(label, style: const TextStyle(color: AppColors.textSecondary, fontSize: 11)),
+								Text(label, style: const TextStyle(color: AppColors.textSecondary, fontSize: 12, fontWeight: FontWeight.w600)),
+								const SizedBox(height: 4),
+								Text(value, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 24, color: AppColors.textPrimary)),
 							],
 						),
 					],

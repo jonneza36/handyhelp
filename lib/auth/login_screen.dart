@@ -11,8 +11,8 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final AuthService _authService = AuthService();
-  final TextEditingController emailController = TextEditingController();
-  final TextEditingController passwordController = TextEditingController();
+  final TextEditingController emailController = TextEditingController(text: 'handyhelpadmin@gmail.com');
+  final TextEditingController passwordController = TextEditingController(text: 'Handyman');
   bool _isObscure = true;
   bool _isLoading = false;
 

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'admin/admin_dashboard.dart';
+import 'package:handyhelp/admin/admin_dashboard.dart';
 import 'auth/login_screen.dart';
 import 'auth/register_screen.dart';
 import 'customer/home_screen.dart';

@@ -13,6 +13,7 @@ class BookingModel {
 		this.confirmedAt,
 		this.declineReason,
 		this.adminNotes,
+		this.price,
 	});
 
 	final String id;
@@ -28,6 +29,7 @@ class BookingModel {
 	final DateTime? confirmedAt;
 	final String? declineReason;
 	final String? adminNotes;
+	final double? price;
 
 	factory BookingModel.fromJson(Map<String, dynamic> json) {
 		return BookingModel(
@@ -45,6 +47,7 @@ class BookingModel {
 			confirmedAt: json['confirmed_at'] != null ? _parseDate(json['confirmed_at']) : null,
 			declineReason: json['decline_reason']?.toString(),
 			adminNotes: json['admin_notes']?.toString(),
+			price: json['price'] != null ? (json['price'] is num ? (json['price'] as num).toDouble() : double.tryParse(json['price'].toString())) : null,
 		);
 	}
 
@@ -63,6 +66,7 @@ class BookingModel {
 			'confirmed_at': confirmedAt?.toIso8601String(),
 			'decline_reason': declineReason,
 			'admin_notes': adminNotes,
+			'price': price,
 		};
 	}
 
@@ -79,6 +83,7 @@ class BookingModel {
 				bookingDate: DateTime.now().add(const Duration(days: 2)),
 				status: 'confirmed',
 				paymentMethod: 'Pay after service',
+				price: 1500.0,
 			),
 			BookingModel(
 				id: 'demo-booking-2',
@@ -86,6 +91,7 @@ class BookingModel {
 				bookingDate: DateTime.now().add(const Duration(days: 5)),
 				status: 'pending',
 				paymentMethod: 'GCash',
+				price: 850.0,
 			),
 		];
 	}

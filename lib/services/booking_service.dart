@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:handyhelp/models/booking_model.dart';
 import 'package:handyhelp/models/service_model.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -6,6 +7,12 @@ class BookingService {
 	BookingService({SupabaseClient? client}) : _client = client ?? Supabase.instance.client;
 
 	final SupabaseClient _client;
+
+	static const List<String> paymentMethods = [
+		'Pay Later',
+		'Credit / Debit Card',
+		'Digital Wallet',
+	];
 
 	Future<void> createBooking({
 		required ServiceModel service,
@@ -27,6 +34,7 @@ class BookingService {
 				'status': 'pending',
 				'notes': notes,
 				'payment_method': paymentMethod,
+				'price': service.price,
 			});
 		} catch (err) {
 			throw Exception('Create booking failed: $err');
@@ -56,7 +64,8 @@ class BookingService {
 					.whereType<Map<String, dynamic>>()
 					.map(BookingModel.fromJson)
 					.toList();
-		} catch (_) {
+		} catch (e) {
+			debugPrint('BookingService: Error fetching bookings: $e');
 			return BookingModel.demoBookings();
 		}
 	}
@@ -71,6 +80,22 @@ class BookingService {
 		String? serviceName,
 		String? providerId,
 	}) async {
+		// Enforce strict 30-minute booking window policy
+		try {
+			final response = await _client
+					.from('bookings')
+					.select('created_at')
+					.eq('id', bookingId)
+					.single();
+			
+			final createdAt = DateTime.parse(response['created_at']);
+			if (DateTime.now().difference(createdAt).inMinutes < 30) {
+				throw Exception('Within 30 Minutes of Booking: You cannot cancel or modify the scheduled service.');
+			}
+		} catch (e) {
+			if (e.toString().contains('Within 30 Minutes')) rethrow;
+		}
+
 		final updates = <String, dynamic>{};
 
 		if (bookingDate != null) {
@@ -109,14 +134,30 @@ class BookingService {
 		}
 	}
 
-	Future<void> deleteBooking(dynamic bookingId) async {
+	Future<void> cancelBooking(dynamic bookingId) async {
 		try {
-			final resp = await _client.from('bookings').delete().eq('id', bookingId);
+			// Verify 30-minute cancellation rule
+			final response = await _client
+					.from('bookings')
+					.select('created_at')
+					.eq('id', bookingId)
+					.single();
+			
+			final createdAt = DateTime.parse(response['created_at']);
+			if (DateTime.now().difference(createdAt).inMinutes < 30) {
+				throw Exception('Within 30 Minutes of Booking: You cannot cancel or modify the scheduled service.');
+			}
+
+			final resp = await _client.from('bookings').update({
+				'status': 'cancelled',
+				'confirmation_status': 'cancelled',
+			}).eq('id', bookingId);
+
 			if (resp is Map && resp.containsKey('message')) {
-				throw Exception('Delete booking failed: ${resp['message']}');
+				throw Exception('Cancel booking failed: ${resp['message']}');
 			}
 		} catch (err) {
-			throw Exception('Delete booking failed: $err');
+			throw Exception('Cancel booking failed: $err');
 		}
 	}
 
@@ -146,7 +187,8 @@ class BookingService {
 					.whereType<Map<String, dynamic>>()
 					.map(BookingModel.fromJson)
 					.toList();
-		} catch (_) {
+		} catch (e) {
+			debugPrint('BookingService: Error fetching admin bookings: $e');
 			return <BookingModel>[];
 		}
 	}
@@ -175,6 +217,7 @@ class BookingService {
 	}) async {
 		try {
 			final updates = <String, dynamic>{
+				'status': 'confirmed',
 				'confirmation_status': 'confirmed',
 				'confirmed_by': adminId,
 				'confirmed_at': DateTime.now().toIso8601String(),
@@ -211,6 +254,7 @@ class BookingService {
 	}) async {
 		try {
 			final updates = <String, dynamic>{
+				'status': 'cancelled',
 				'confirmation_status': 'declined',
 				'confirmed_by': adminId,
 				'confirmed_at': DateTime.now().toIso8601String(),

@@ -7,19 +7,17 @@ class NotificationService {
 	final SupabaseClient _client;
 
 	Future<void> sendNotification({
-		required String bookingId,
+		dynamic bookingId,
 		required String customerId,
 		required String notificationType,
 		required String message,
 	}) async {
 		try {
 			await _client.from('notifications').insert(<String, dynamic>{
-				'booking_id': bookingId,
+				if (bookingId != null) 'booking_id': bookingId,
 				'customer_id': customerId,
 				'notification_type': notificationType,
 				'message': message,
-				'is_read': false,
-				'created_at': DateTime.now().toIso8601String(),
 			});
 		} catch (err) {
 			throw Exception('Failed to send notification: $err');
@@ -91,10 +89,11 @@ class NotificationService {
 					.from('notifications')
 					.select('id')
 					.eq('customer_id', userId)
-					.eq('is_read', false);
+					.eq('is_read', false)
+					.limit(0)
+					.count(CountOption.exact);
 
-			final data = response as List<dynamic>;
-			return data.length;
+			return response.count;
 		} catch (err) {
 			return 0;
 		}
